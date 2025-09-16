@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Secure File Portal</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+
+<body class="bg-gradient-to-br from-indigo-100 via-purple-100 to-pink-100 min-h-screen flex items-center justify-center">
+
+    <!-- Card -->
+    <div class="bg-white/90 backdrop-blur-lg shadow-2xl rounded-2xl w-full max-w-md p-8 border border-gray-200">
+        <h1 class="text-2xl font-bold text-center text-indigo-700 mb-6">🔐 Secure File Portal</h1>
+
+        <!-- Tabs -->
+        <div class="flex border-b mb-6">
+            <button id="tabEncrypt" onclick="switchTab('encrypt')" class="flex-1 py-2 text-center font-semibold border-b-2 border-indigo-600 text-indigo-600">
+        Encrypt
+      </button>
+            <button id="tabDecrypt" onclick="switchTab('decrypt')" class="flex-1 py-2 text-center font-semibold border-b-2 border-transparent text-gray-500">
+        Decrypt
+      </button>
+        </div>
+
+        <!-- Encrypt Form -->
+        <form id="encryptForm" action="/upload" method="POST" enctype="multipart/form-data" onsubmit="return handleEncryptSubmit()">
+            <label class="block mb-2 font-medium">Choose File</label>
+            <input type="file" name="file" required class="w-full mb-4 px-4 py-2 border rounded-lg">
+
+            <label class="block mb-2 font-medium">Password</label>
+            <input type="password" id="encrypt_password" name="encrypt_password" placeholder="Enter strong password" required class="w-full mb-4 px-4 py-2 border rounded-lg">
+
+            <label class="block mb-2 font-medium">Confirm Password</label>
+            <input type="password" id="encrypt_password_confirm" name="encrypt_password_confirm" placeholder="Re-enter password" required class="w-full mb-4 px-4 py-2 border rounded-lg">
+
+            <ul class="text-sm space-y-1 mb-4">
+                <li id="length" class="text-red-600">❌ At least 8 characters</li>
+                <li id="upper" class="text-red-600">❌ One uppercase letter</li>
+                <li id="lower" class="text-red-600">❌ One lowercase letter</li>
+                <li id="number" class="text-red-600">❌ One number</li>
+                <li id="special" class="text-red-600">❌ One special character (!@#$%^&*)</li>
+            </ul>
+
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg">
+        🔒 Encrypt & Download
+      </button>
+        </form>
+
+        <!-- Decrypt Form -->
+        <form id="decryptForm" action="/decrypt" method="POST" enctype="multipart/form-data" class="hidden" onsubmit="return handleDecryptSubmit()">
+            <label class="block mb-2 font-medium">Select Encrypted File (.enc)</label>
+            <input type="file" name="file_id" required class="w-full mb-4 px-4 py-2 border rounded-lg">
+
+            <label class="block mb-2 font-medium">Password</label>
+            <input type="password" name="decrypt_password" placeholder="Enter password" required class="w-full mb-6 px-4 py-2 border rounded-lg">
+
+            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg">
+        🔓 Decrypt & Download
+      </button>
+        </form>
+
+    </div>
+
+    <!-- JS -->
+    <script>
+        // Switch Tabs
+        function switchTab(tab) {
+            document.getElementById("encryptForm").classList.toggle("hidden", tab !== "encrypt");
+            document.getElementById("decryptForm").classList.toggle("hidden", tab !== "decrypt");
+
+            document.getElementById("tabEncrypt").className = tab === "encrypt" ?
+                "flex-1 py-2 text-center font-semibold border-b-2 border-indigo-600 text-indigo-600" :
+                "flex-1 py-2 text-center font-semibold border-b-2 border-transparent text-gray-500";
+
+            document.getElementById("tabDecrypt").className = tab === "decrypt" ?
+                "flex-1 py-2 text-center font-semibold border-b-2 border-green-600 text-green-600" :
+                "flex-1 py-2 text-center font-semibold border-b-2 border-transparent text-gray-500";
+        }
+
+        // Password Policy
+        const pw = document.getElementById("encrypt_password");
+        const cpw = document.getElementById("encrypt_password_confirm");
+        const rules = {
+            length: v => v.length >= 8,
+            upper: v => /[A-Z]/.test(v),
+            lower: v => /[a-z]/.test(v),
+            number: v => /\d/.test(v),
+            special: v => /[!@#$%^&*]/.test(v),
+        };
+        pw.addEventListener("input", () => {
+            const val = pw.value;
+            for (let id in rules) {
+                const el = document.getElementById(id);
+                if (rules[id](val)) {
+                    el.textContent = "✅ " + el.textContent.slice(2);
+                    el.className = "text-green-600";
+                } else {
+                    el.textContent = "❌ " + el.textContent.slice(2);
+                    el.className = "text-red-600";
+                }
+            }
+        });
+
+        // Validate + Popup before Encrypt
+        function handleEncryptSubmit() {
+            const val = pw.value,
+                confirmVal = cpw.value;
+            for (let id in rules)
+                if (!rules[id](val)) {
+                    Swal.fire("Weak Password", "Password does not meet security policy.", "error");
+                    return false;
+                }
+            if (val !== confirmVal) {
+                Swal.fire("Password Mismatch", "Both passwords must match.", "warning");
+                return false;
+            }
+            Swal.fire({
+                icon: 'success',
+                title: 'Encrypting...',
+                text: 'Your encrypted file will download shortly!',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            return true;
+        }
+
+        // Popup before Decrypt
+        function handleDecryptSubmit() {
+            Swal.fire({
+                icon: 'success',
+                title: 'Decrypting...',
+                text: 'Your file will download shortly!',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            return true;
+        }
+    </script>
+</body>
+
+</html>
